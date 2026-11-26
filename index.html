@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>looped-transformer-lab — Weight-Tied Latent Reasoning Visualizer</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>looped-transformer-lab</h1>
+        <p data-i18n="subtitle">Interactive weight-tied Looped Transformer &amp; test-time compute visualizer</p>
+      </div>
+      <div class="header-controls">
+        <div class="seg-group" role="group" aria-label="Language">
+          <button id="langEnBtn" class="seg-btn active">EN</button>
+          <button id="langZhBtn" class="seg-btn">繁中</button>
+        </div>
+        <button id="themeBtn" class="btn-outline" data-i18n="themeLight">Theme: Light</button>
+      </div>
+    </header>
+
+    <nav class="tabbar" role="tablist">
+      <button id="tabLabBtn" class="tab-btn active" role="tab" aria-selected="true" data-i18n="tabLab">Lab</button>
+      <button id="tabGuideBtn" class="tab-btn" role="tab" aria-selected="false" data-i18n="tabGuide">Architecture &amp; Guide</button>
+    </nav>
+
+    <main id="labPage" class="workspace">
+      <section class="stage-panel">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <button id="playBtn" class="btn-primary" data-i18n="play">Play</button>
+            <button id="stepBtn" class="btn-outline" data-i18n="step">Step</button>
+            <button id="resetBtn" class="btn-outline" data-i18n="reset">Reset</button>
+            <div class="scrubber-wrap">
+              <span class="scrub-lbl" data-i18n="loopLbl">Loop t</span>
+              <input type="range" id="loopScrubber" min="0" max="8" step="1" value="0" />
+              <strong id="loopVal" class="mono">0 / 8</strong>
+            </div>
+          </div>
+          <div class="toolbar-right">
+            <div class="seg-group" role="group" aria-label="Inspector View">
+              <button id="viewArcBtn" class="seg-btn active" data-i18n="viewArc">Arc Flow</button>
+              <button id="viewMatrixBtn" class="seg-btn" data-i18n="viewMatrix">Matrix &amp; State</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-banner" id="statusBanner"></div>
+
+        <div class="canvas-wrap">
+          <canvas id="mainCanvas" width="880" height="390"></canvas>
+        </div>
+
+        <div class="trace-box" id="traceBox">
+          <div class="trace-head">
+            <span class="trace-title" data-i18n="traceTitle">STEP DECISION TRACE</span>
+            <span id="traceSub" class="mono muted-text"></span>
+          </div>
+          <ul id="traceList" class="trace-list"></ul>
+        </div>
+
+        <div class="conv-wrap">
+          <div class="conv-head">
+            <span data-i18n="convTitle">Residual Step Delta ||X_t - X_{t-1}||₂ (Fixed-Point Convergence)</span>
+            <span id="convBadge" class="mono muted-text"></span>
+          </div>
+          <canvas id="convCanvas" width="880" height="110"></canvas>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="card">
+          <h2 class="card-title" data-i18n="taskTitle">TASK &amp; PRESETS</h2>
+          <div class="seg-group full-seg" role="group" aria-label="Task">
+            <button id="taskPtrBtn" class="seg-btn active" data-i18n="taskPtr">Pointer</button>
+            <button id="taskGraphBtn" class="seg-btn" data-i18n="taskGraph">Graph</button>
+            <button id="taskCarryBtn" class="seg-btn" data-i18n="taskCarry">Carry</button>
+            <button id="taskConsBtn" class="seg-btn" data-i18n="taskCons">Consensus</button>
+          </div>
+          <div id="presetGrid" class="btn-grid" style="margin-top: 10px;"></div>
+          <div class="custom-bar">
+            <button id="randomBtn" class="btn-outline" type="button" data-i18n="btnRandom">Randomize</button>
+            <div id="carryInputs" class="carry-inputs hidden">
+              <label>A <input id="carryInputA" type="number" min="0" max="255" value="15" /></label>
+              <label>B <input id="carryInputB" type="number" min="0" max="255" value="1" /></label>
+            </div>
+          </div>
+          <p id="taskHint" class="hint-text"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="card-title" data-i18n="archTitle">MODEL CONTROLS</h2>
+            <div class="seg-group" role="group" aria-label="Problem Size">
+              <button id="size8Btn" class="seg-btn active" type="button">N=8</button>
+              <button id="size12Btn" class="seg-btn" type="button">N=12</button>
+            </div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span data-i18n="lblMaxT">Max Loops (T)</span><strong id="valMaxT">8</strong></div>
+            <input type="range" id="maxTSlider" min="2" max="16" step="1" value="8" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span data-i18n="lblBeta">Softmax Scale (β)</span><strong id="valBeta">12.0</strong></div>
+            <input type="range" id="betaSlider" min="1" max="16" step="0.5" value="12" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span data-i18n="lblEps">Early-Exit (ε)</span><strong id="valEps">0.05</strong></div>
+            <input type="range" id="epsSlider" min="0.01" max="0.50" step="0.01" value="0.05" />
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="injCheck" checked />
+            <span data-i18n="lblInj">Input Injection (x₀ anchor)</span>
+          </label>
+          <p class="hint-text" data-i18n="archHint">Lower β blurs attention; disabling x₀ causes state drift over high T.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="card-title" data-i18n="cmpTitle">STANDARD vs LOOPED</h2>
+            <button id="cmpHelpBtn" class="btn-icon" type="button" aria-label="Explain">?</button>
+          </div>
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th data-i18n="colModel">Architecture</th>
+                <th data-i18n="colParams">Params</th>
+                <th data-i18n="colResult">Result</th>
+              </tr>
+            </thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+          <div id="cmpExplain" class="metrics-explain hidden"></div>
+        </div>
+      </aside>
+    </main>
+
+    <section id="guidePage" class="guide-page hidden"></section>
+  </div>
+
+  <script src="js/tensor.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/transformer.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
