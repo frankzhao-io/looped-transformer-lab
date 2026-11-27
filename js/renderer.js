@@ -97,7 +97,7 @@
     ctx.restore();
   }
 
-  function renderArcView(ctx, w, h, taskCfg, step, expectedTarget, colors, selectedNode = -1) {
+  function renderArcView(ctx, w, h, taskCfg, step, expectedTarget, colors, selectedNode = -1, hoveredNode = -1) {
     const { query, nodes } = getNodePositions(taskCfg);
     const n = taskCfg.numNodes || 8;
 
@@ -411,7 +411,43 @@
     ctx.restore();
   }
 
-  function renderMainCanvas(canvas, taskCfg, simRes, loopIdx, viewMode, expectedTarget, selectedNode = -1) {
+  function drawHoverHud(ctx, w, h, taskCfg, step, hoveredNode, colors) {
+    if (hoveredNode < 0 || taskCfg.task === 'carry') return;
+    const lbl = NODES[hoveredNode];
+    let info = `Node ${lbl}`;
+    if (taskCfg.task === 'pointer') {
+      const nextLbl = NODES[taskCfg.next[hoveredNode]];
+      const attnW = step.attn ? step.attn.get(0, hoveredNode + 1).toFixed(3) : '—';
+      info = `Node ${lbl}  |  next → ${nextLbl}  |  QUERY attn = ${attnW}`;
+    } else if (taskCfg.task === 'consensus') {
+      const val = step.decoded.values[hoveredNode].toFixed(3);
+      const selfAttn = step.attn ? step.attn.get(hoveredNode, hoveredNode).toFixed(3) : '—';
+      info = `Node ${lbl}  |  val = ${val}  |  self-attn = ${selfAttn}`;
+    } else {
+      const vis = step.decoded.visited[hoveredNode].toFixed(2);
+      const selfAttn = step.attn ? step.attn.get(hoveredNode, hoveredNode).toFixed(3) : '—';
+      info = `Node ${lbl}  |  visited = ${vis}  |  self-attn = ${selfAttn}`;
+    }
+    ctx.save();
+    ctx.font = '600 11.5px ui-monospace, monospace';
+    const tw = ctx.measureText(info).width + 20;
+    const bx = 14;
+    const by = h - 36;
+    ctx.fillStyle = colors.panel;
+    ctx.strokeStyle = colors.primary;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = colors.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(info, bx + 10, by + 12);
+    ctx.restore();
+  }
+
+  function renderMainCanvas(canvas, taskCfg, simRes, loopIdx, viewMode, expectedTarget, selectedNode = -1, hoveredNode = -1) {
     const w = 880;
     const h = 390;
     const ctx = ensureDPR(canvas, w, h);
@@ -424,7 +460,8 @@
     if (viewMode === 'matrix') {
       renderMatrixView(ctx, w, h, taskCfg, step, colors);
     } else {
-      renderArcView(ctx, w, h, taskCfg, step, expectedTarget, colors, selectedNode);
+      renderArcView(ctx, w, h, taskCfg, step, expectedTarget, colors, selectedNode, hoveredNode);
+      drawHoverHud(ctx, w, h, taskCfg, step, hoveredNode, colors);
     }
   }
 

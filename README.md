@@ -1,6 +1,10 @@
 # looped-transformer-lab
 
+**[Live Demo](https://frankzhao-io.github.io/looped-transformer-lab/)**
+
 Zero-dependency interactive **Looped Transformer** & Test-Time Compute visualizer. Executes real shared-weight self-attention, residual updates, and ReLU FFN matrix operations in pure JS (`Float64Array`)—with `EN / 繁中` bilingual UI and Light/Dark themes.
+
+![looped-transformer-lab screenshot](./assets/screenshot.png)
 
 ## Features
 

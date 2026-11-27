@@ -137,6 +137,7 @@
   let taskCfg = null;
   let playTimer = null;
   let selectedEditNode = -1;
+  let hoveredNode = -1;
 
   // DOM
   const langEnBtn = document.getElementById('langEnBtn');
@@ -363,7 +364,7 @@
         ? `t=0 (init)${eeText}`
         : `Δh = ${step.deltaNorm.toFixed(4)}${step.deltaNorm < eps ? ' (Fixed Point ✓)' : ''}${eeText}`;
 
-    renderMainCanvas(mainCanvas, taskCfg, simRes, currentT, viewMode, expectedTarget, selectedEditNode);
+    renderMainCanvas(mainCanvas, taskCfg, simRes, currentT, viewMode, expectedTarget, selectedEditNode, hoveredNode);
     renderConvCanvas(convCanvas, simRes, currentT, eps);
     renderDecisionTrace(step, currentT > 0 ? simRes.steps[currentT - 1] : null);
     renderComparisonTable();
@@ -706,25 +707,31 @@
       return stepObj.decoded.visited.map((v) => v > 0.5).every((v, i) => v === expVis[i]);
     };
 
-    const std2Ok = isStepSolved(simRes.steps[Math.min(2, maxLoops)]);
+    const std1Ok = isStepSolved(simRes.steps[1]);
     const loopOk = isStepSolved(simRes.steps[maxLoops]);
+    const usedLoops = simRes.earlyExitT !== null ? simRes.earlyExitT : maxLoops;
 
     cmpBody.innerHTML = `
       <tr>
-        <td>${isZh ? '標準 2 層' : 'Standard (2-Layer)'}</td>
-        <td class="mono">2× (${(pCount * 2).toLocaleString()})</td>
-        <td class="${std2Ok ? 'pill-ok' : 'pill-err'}">${std2Ok ? (isZh ? '通過' : 'Pass') : (isZh ? '深度不足失敗' : 'Too shallow')}</td>
+        <td>${isZh ? '標準 1 層 (同參數)' : 'Std 1-Layer (1×P)'}</td>
+        <td class="mono">1× (${pCount.toLocaleString()})</td>
+        <td class="${std1Ok ? 'pill-ok' : 'pill-err'}">${std1Ok ? (isZh ? '通過' : 'Pass') : (isZh ? '深度不足' : 'Too shallow')}</td>
       </tr>
       <tr>
-        <td><strong>${isZh ? `迴圈 (1×${maxLoops})` : `Looped (1×${maxLoops})`}</strong></td>
+        <td>${isZh ? `標準 ${maxLoops} 層 (同算力)` : `Std ${maxLoops}-Layer (${maxLoops}×P)`}</td>
+        <td class="mono">${maxLoops}× (${(pCount * maxLoops).toLocaleString()})</td>
+        <td class="${loopOk ? 'pill-ok' : 'pill-err'}">${loopOk ? (isZh ? '通過 (參數膨脹)' : 'Pass (bloated)') : (isZh ? '失敗' : 'Fail')}</td>
+      </tr>
+      <tr>
+        <td><strong>${isZh ? `迴圈 (1×${usedLoops})` : `Looped (1×${usedLoops})`}</strong></td>
         <td class="mono">1× (${pCount.toLocaleString()})</td>
-        <td class="${loopOk ? 'pill-ok' : 'pill-err'}">${loopOk ? (isZh ? '通過' : 'Pass') : (isZh ? '需更多圈 / β' : 'Needs more T/β')}</td>
+        <td class="${loopOk ? 'pill-ok' : 'pill-err'}">${loopOk ? (simRes.earlyExitT !== null ? (isZh ? `通過 (t=${usedLoops} 退出)` : `Pass (exit t=${usedLoops})`) : (isZh ? '通過' : 'Pass')) : (isZh ? '需更多圈 / β' : 'Needs more T/β')}</td>
       </tr>
     `;
 
     cmpExplain.innerHTML = isZh
-      ? `<strong>為什麼迴圈版參數量減半卻能答對？</strong><br/>標準 2 層只有 2 次 Attention 深度，碰到 ${taskCfg.task === 'pointer' ? `${taskCfg.hops} 跳` : '深層圖'} 會中途卡住；Looped Transformer 用同一組權重 θ 反覆迭代 <strong>${maxLoops} 圈</strong>，用「計算時間（Test-Time Compute）」換取更深的推理深度。`
-      : `<strong>Why does 1× Looped beat 2× Standard?</strong><br/>A fixed 2-layer Transformer caps at 2 sequential hops. The Looped Transformer reuses 1 shared block θ for <strong>${maxLoops} loops</strong>, trading test-time compute for arbitrary reasoning depth.`;
+      ? `<strong>三方對比重點：</strong>標準 1 層雖有相同 1× 參數量但深度只有 1；標準 ${maxLoops} 層能解題卻需要 <strong>${maxLoops}× 參數量</strong>；<strong>Looped Transformer</strong> 只用 <strong>1× 參數</strong> 搭配動態繞圈（收斂即 Early Exit 於 t=${usedLoops}），兼顧參數效率與推理深度！`
+      : `<strong>3-Way Takeaway:</strong> 1-Layer Standard has 1× params but caps at depth 1; ${maxLoops}-Layer Standard solves it but requires <strong>${maxLoops}× params</strong>. <strong>Looped</strong> achieves the same depth with <strong>1× params</strong> and exits early at t=${usedLoops}!`;
   }
 
   function renderGuidePage() {
@@ -969,6 +976,33 @@
     }
     renderPresetButtons();
     recompute();
+  });
+
+  mainCanvas.addEventListener('mousemove', (e) => {
+    if (viewMode !== 'arc' || taskCfg.task === 'carry') {
+      if (hoveredNode !== -1) {
+        hoveredNode = -1;
+        renderAll();
+      }
+      return;
+    }
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 880;
+    const y = ((e.clientY - rect.top) / rect.height) * 390;
+    const hit = hitTestNode(taskCfg, x, y);
+    if (hit !== hoveredNode) {
+      hoveredNode = hit;
+      mainCanvas.style.cursor = hit >= 0 ? 'pointer' : 'default';
+      renderAll();
+    }
+  });
+
+  mainCanvas.addEventListener('mouseleave', () => {
+    if (hoveredNode !== -1) {
+      hoveredNode = -1;
+      mainCanvas.style.cursor = 'default';
+      renderAll();
+    }
   });
 
   maxTSlider.addEventListener('input', () => {
